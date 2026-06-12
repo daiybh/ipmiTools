@@ -1,6 +1,10 @@
 version: '3.8'
 services:
   ipmi-tools:
+    build:
+      context: .
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-python:3.11-slim}
     image: ghcr.io/daiybh/ipmitools/ipmi-tools:main
     container_name: ipmi-app
     ports:

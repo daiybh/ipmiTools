@@ -1,5 +1,6 @@
-# Use a minimal Python base image
-FROM python:3.11-slim
+# Use an overridable Python base image so builds can switch away from Docker Hub when needed.
+ARG BASE_IMAGE=python:3.11-slim
+FROM ${BASE_IMAGE}
 
 # install ipmitool
 RUN apt-get update && \

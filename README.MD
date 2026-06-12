@@ -18,6 +18,21 @@ The application is intended to be packaged and deployed inside a Docker containe
    docker build -t ipmi-tools .
    ```
 
+   If Docker Hub is timing out in your network, override the base image with a mirror:
+   ```sh
+   docker build --build-arg BASE_IMAGE=docker.m.daocloud.io/library/python:3.11-slim -t ipmi-tools .
+   ```
+
+   Or on Windows, use the batch file to build and export a tar package in one step:
+   ```bat
+   build-tar.bat
+   ```
+
+   You can also pass a custom base image and output tar path:
+   ```bat
+   build-tar.bat swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/python:3.11-slim ipmi-tools-local.tar
+   ```
+
 2. (Optional) set an admin password and session secret before running:
    ```sh
    export ADMIN_PASSWORD=yourpass
