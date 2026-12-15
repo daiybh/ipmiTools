@@ -38,7 +38,7 @@ The application is intended to be packaged and deployed inside a Docker containe
    export ADMIN_PASSWORD=yourpass
    export SECRET_KEY=a_random_string
    ```
-   Defaults are `admin` and `devsecret`.
+   Defaults are `adminX` and `devsecret`. They are only meant for local testing — always override both in production.
 
 3. Run the container, mounting your `servers.json` and mapping the port:
    ```sh
@@ -50,5 +50,14 @@ The application is intended to be packaged and deployed inside a Docker containe
      ipmi-tools
    ```
    When you visit `http://localhost:5000` you'll be prompted for the password.  Without logging in you can only view the server list; controls are enabled after authentication.
+## Security notes
 
-
+- `GET /api/servers` never returns the BMC password. Anonymous visitors only see the server name and host;
+  the BMC user name is added after login. Power status, power actions, add and remove all require login.
+- Only a fixed whitelist of chassis power actions (`on`, `off`, `reset`, `cycle`, `soft`, `status`, `diag`)
+  is forwarded to `ipmitool`; anything else returns HTTP 400.
+- The BMC password is passed through the `IPMI_PASSWORD` environment variable (`-E`) instead of `-P`, so it
+  does not show up in the process argument list.
+- `ipmitool` calls time out after 30 seconds instead of hanging a request forever.
+- The password is still stored in plain text inside `servers.json`. That file is git-ignored; keep it readable
+  only by the service account and never bake it into an image.

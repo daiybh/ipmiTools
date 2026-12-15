@@ -1,8 +1,9 @@
 import json
+import os
 import subprocess
-import sys
 
 CONFIG_FILE = "servers.json"
+DEFAULT_TIMEOUT = 30
 
 
 def load_servers():
@@ -18,14 +19,33 @@ def save_servers(servers):
         json.dump(servers, f, indent=2)
 
 
-def run_ipmi(host, user, password, command):
-    args = ["ipmitool", "-I", "lanplus", "-H", host, "-U", user, "-P", password] + command
+def run_ipmi(host, user, password, command, timeout=DEFAULT_TIMEOUT):
+    """Run ipmitool and return stdout (or an "error: ..." string).
+
+    The BMC password is handed over through the IPMI_PASSWORD environment
+    variable (-E) instead of -P, so it does not appear in the process
+    argument list that other local users can read.
+    """
+    env = dict(os.environ)
+    env["IPMI_PASSWORD"] = password
+    args = ["ipmitool", "-I", "lanplus", "-H", host, "-U", user, "-E"] + list(command)
     try:
-        result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, text=True)
+        result = subprocess.run(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
         return result.stdout.strip()
+    except subprocess.TimeoutExpired:
+        return "error: ipmitool timed out after %ss" % timeout
     except subprocess.CalledProcessError as e:
-        # propagate error message
-        return f"error: {e.stderr.strip()}"
+        return "error: %s" % ((e.stderr or "").strip())
+    except FileNotFoundError:
+        return "error: ipmitool not found in PATH"
 
 
 def add_server(name, host, user, password):

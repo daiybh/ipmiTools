@@ -18,6 +18,7 @@ $(function() {
     function loadServers() {
         $.getJSON('/api/servers', function(data) {
             renderTable(data.servers, {});
+            if (!loggedIn) { return; }
             // load each server's status asynchronously
             $.each(data.servers, function(name) {
                 $.getJSON('/api/status/' + encodeURIComponent(name), function(resp) {
@@ -50,7 +51,7 @@ $(function() {
             rows.push({
                 name: name,
                 host: info.host,
-                status: statuses[name] || 'loading...',
+                status: statuses[name] || (loggedIn ? 'loading...' : '-'),
                 _rowClass: 'table-secondary'
             });
         });
