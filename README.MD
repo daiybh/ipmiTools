@@ -49,11 +49,14 @@ The application is intended to be packaged and deployed inside a Docker containe
      -p 5000:5000 \
      ipmi-tools
    ```
-   When you visit `http://localhost:5000` you'll be prompted for the password.  Without logging in you can only view the server list; controls are enabled after authentication.
+   When you visit `http://localhost:5000` every server is listed with its live power state; a password is
+only asked for when you actually click a power action.
 ## Security notes
 
 - `GET /api/servers` never returns the BMC password. Anonymous visitors only see the server name and host;
-  the BMC user name is added after login. Power status, power actions, add and remove all require login.
+  the BMC user name is added after login.
+- `GET /api/status/<name>` (read-only chassis power state) is public, so the page can show every device
+  before anyone logs in. Power actions, add and remove still require a password.
 - Only a fixed whitelist of chassis power actions (`on`, `off`, `reset`, `cycle`, `soft`, `status`, `diag`)
   is forwarded to `ipmitool`; anything else returns HTTP 400.
 - The BMC password is passed through the `IPMI_PASSWORD` environment variable (`-E`) instead of `-P`, so it
@@ -68,8 +71,15 @@ The application is intended to be packaged and deployed inside a Docker containe
 - **Per-device password** — taken from the optional `web_password` field of a server entry; when that field is
   missing it is derived from the last octet of the BMC address, e.g. `192.168.0.68` -> `admin68`.
   Logging in with it unlocks exactly one device.
-- A device session sees the whole list but only gets power buttons for its own row; calling another device's
-  `/api/status` or `/api/power` returns HTTP 403, and add/remove return 403 as well.
+- A device session can read the whole list and every status, but `/api/power` for another device returns
+  HTTP 403; add/remove return 403 as well.
 
 Note this is the *web page* password; the BMC credential stored in `servers.json` is a separate thing and is
 never sent to the browser.
+
+## Page flow
+
+1. The page opens with no login box: every server is listed with its live chassis power state.
+2. Clicking **On / Off / Reset** opens a password prompt for that specific device. The action runs only when the
+   entered password can control it, otherwise the prompt shows which device that password belongs to.
+3. **Add new server** asks for the super password. `sign out` next to the identity line drops the session.
