@@ -1,0 +1,11 @@
+# Keep text files LF in the repo and in every checkout, so the Linux
+# container entrypoint never ends up with python3\r in its shebang.
+* text=auto eol=lf
+*.py    text eol=lf
+*.sh    text eol=lf
+*.json  text eol=lf
+Dockerfile text eol=lf
+*.tar binary
+*.png binary
+*.jpg binary
+*.ico binary

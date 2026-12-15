@@ -1,3 +1,4 @@
 servers.json
 t.bat
 __pycache__/
+*.tar
