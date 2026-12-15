@@ -119,15 +119,20 @@ def create_app():
             "device": session.get('device', ""),
         })
 
+    # clear the session (sign out)
+    @app.route('/api/logout', methods=['POST'])
+    def api_logout():
+        session.clear()
+        return jsonify({"ok": True})
+
     # get status for a specific server
+    # Read-only power state is public: the page shows every device before any
+    # password is entered. Changing power still requires a password.
     @app.route('/api/status/<name>', methods=['GET'])
-    @login_required
     def api_status(name):
         servers = core.load_servers()
         if name not in servers:
             return jsonify({"error": "not found"}), 404
-        if not can_control(name):
-            return jsonify({"error": "forbidden"}), 403
         stat = core.status(name) or "unknown"
         return jsonify({"name": name, "status": stat})
 
