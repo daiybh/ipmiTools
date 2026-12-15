@@ -1,14 +1,27 @@
 $(function() {
     var loggedIn = false;
+    var role = '';
+    var deviceName = '';
+
+    function applyAuthState() {
+        if (loggedIn) {
+            $('#loginPanel').hide();
+            $('#addBtn').toggle(role === 'super');
+            var who = role === 'super' ? 'Signed in as super admin (all devices)' : ('Signed in for device: ' + deviceName);
+            $('#whoami').text(who).show();
+        } else {
+            $('#addBtn').hide();
+            $('#whoami').hide();
+        }
+    }
 
     // check whether session already logged in
     function checkAuth() {
         $.getJSON('/api/auth', function(resp) {
-            if (resp.logged_in) {
-                loggedIn = true;
-                $('#loginPanel').hide();
-                $('#addBtn').show();
-            }
+            loggedIn = !!resp.logged_in;
+            role = resp.role || '';
+            deviceName = resp.device || '';
+            applyAuthState();
             loadServers();
         }).fail(function(){
             loadServers();
@@ -17,10 +30,14 @@ $(function() {
 
     function loadServers() {
         $.getJSON('/api/servers', function(data) {
+            loggedIn = !!data.authenticated;
+            role = data.role || '';
+            deviceName = data.device || '';
             renderTable(data.servers, {});
             if (!loggedIn) { return; }
-            // load each server's status asynchronously
-            $.each(data.servers, function(name) {
+            // load the status of every device this session may control
+            $.each(data.servers, function(name, info) {
+                if (!info.controllable) { return; }
                 $.getJSON('/api/status/' + encodeURIComponent(name), function(resp) {
                     updateServerStatus(name, resp.status);
                 });
@@ -33,8 +50,8 @@ $(function() {
             id: name,
             row: { status: status }
         });
-        // optionally adjust row class via refreshOptions
-        var rowClass = status.toLowerCase().includes('on') ? 'table-success' : (status.toLowerCase().includes('off') ? 'table-danger' : 'table-warning');
+        var s = (status || '').toString().toLowerCase();
+        var rowClass = s.indexOf('on') >= 0 ? 'table-success' : (s.indexOf('off') >= 0 ? 'table-danger' : 'table-warning');
         $('#serversTable').bootstrapTable('updateByUniqueId', {
             id: name,
             row: { _rowClass: rowClass }
@@ -48,10 +65,12 @@ $(function() {
         // transform servers map into array of rows
         var rows = [];
         $.each(servers, function(name, info) {
+            var controllable = !!info.controllable;
             rows.push({
                 name: name,
                 host: info.host,
-                status: statuses[name] || (loggedIn ? 'loading...' : '-'),
+                status: statuses[name] || (controllable ? 'loading...' : '-'),
+                controllable: controllable,
                 _rowClass: 'table-secondary'
             });
         });
@@ -66,6 +85,9 @@ $(function() {
                 field: 'actions',
                 title: 'Actions',
                 formatter: function(value, row) {
+                    if (!row.controllable) {
+                        return '<span class="text-muted">-</span>';
+                    }
                     return '<button class="btn btn-sm btn-success powerBtn" data-name="' + row.name + '" data-action="on">On</button> '
                          + '<button class="btn btn-sm btn-danger powerBtn" data-name="' + row.name + '" data-action="off">Off</button>';
                 }
@@ -105,10 +127,12 @@ $(function() {
             method: 'POST',
             contentType: 'application/json',
             data: JSON.stringify({password: pw})
-        }).done(function() {
+        }).done(function(resp) {
             loggedIn = true;
-            $('#loginPanel').hide();
-            $('#addBtn').show();
+            role = (resp && resp.role) || '';
+            deviceName = (resp && resp.device) || '';
+            $('#loginError').hide();
+            applyAuthState();
             loadServers();
         }).fail(function() {
             $('#loginError').show();

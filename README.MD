@@ -61,3 +61,15 @@ The application is intended to be packaged and deployed inside a Docker containe
 - `ipmitool` calls time out after 30 seconds instead of hanging a request forever.
 - The password is still stored in plain text inside `servers.json`. That file is git-ignored; keep it readable
   only by the service account and never bake it into an image.
+## Login model
+
+- **Super password** — `ADMIN_PASSWORD` (default `adminX`). Unlocks every device and is the only role that can
+  add or remove servers.
+- **Per-device password** — taken from the optional `web_password` field of a server entry; when that field is
+  missing it is derived from the last octet of the BMC address, e.g. `192.168.0.68` -> `admin68`.
+  Logging in with it unlocks exactly one device.
+- A device session sees the whole list but only gets power buttons for its own row; calling another device's
+  `/api/status` or `/api/power` returns HTTP 403, and add/remove return 403 as well.
+
+Note this is the *web page* password; the BMC credential stored in `servers.json` is a separate thing and is
+never sent to the browser.
